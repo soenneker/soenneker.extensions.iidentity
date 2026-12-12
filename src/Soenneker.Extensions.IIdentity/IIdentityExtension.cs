@@ -88,7 +88,7 @@ public static class IIdentityExtension
         {
             string? roleStr = roles[i];
 
-            if (roleStr.IsNullOrWhiteSpace())
+            if (string.IsNullOrEmpty(roleStr))
                 continue;
 
             ReadOnlySpan<char> roleSpan = roleStr.AsSpan();
