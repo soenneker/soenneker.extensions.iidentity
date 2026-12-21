@@ -32,26 +32,24 @@ public static class IIdentityExtension
 
         ReadOnlySpan<char> span = value.AsSpan();
 
-        var start = 0;
-
-        for (var i = 0; i <= span.Length; i++)
+        int comma = span.IndexOf(',');
+        if (comma < 0)
         {
-            if (i != span.Length && span[i] != ',')
-                continue;
+            AddRoleIfMissing(ci, value.Trim());
+            return;
+        }
 
-            ReadOnlySpan<char> slice = span.Slice(start, i - start);
-            ReadOnlySpan<char> trimmed = slice.Trim();
+        while (true)
+        {
+            ReadOnlySpan<char> role = (comma < 0 ? span : span[..comma]).Trim();
+            if (!role.IsEmpty)
+                AddRoleIfMissing(ci, role.ToString());
 
-            if (!trimmed.IsEmpty)
-            {
-                // If trimming didn't change it, avoid allocating a trimmed string.
-                // Substring still allocates, but it's cheaper than Trim().ToString() when no trim needed.
-                string role = trimmed.Length == slice.Length ? value.Substring(start, slice.Length) : trimmed.ToString();
+            if (comma < 0)
+                return;
 
-                AddRoleIfMissing(ci, role);
-            }
-
-            start = i + 1;
+            span = span[(comma + 1)..];
+            comma = span.IndexOf(',');
         }
     }
 
