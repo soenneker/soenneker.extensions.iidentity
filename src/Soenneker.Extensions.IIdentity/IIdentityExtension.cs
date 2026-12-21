@@ -39,11 +39,13 @@ public static class IIdentityExtension
             return;
         }
 
+        RoleBuffer buffer = default;
+        using var existing = new RoleIndex(ci, buffer);
         while (true)
         {
             ReadOnlySpan<char> role = (comma < 0 ? span : span[..comma]).Trim();
             if (!role.IsEmpty)
-                AddRoleIfMissing(ci, role.ToString());
+                existing.Add(role);
 
             if (comma < 0)
                 return;
@@ -82,6 +84,16 @@ public static class IIdentityExtension
         if (roles is null || roles.Length == 0)
             return;
 
+        if (roles.Length == 1)
+        {
+            string? role = roles[0]?.Trim();
+            if (!string.IsNullOrEmpty(role))
+                AddRoleIfMissing(ci, role);
+            return;
+        }
+
+        RoleBuffer buffer = default;
+        using var existing = new RoleIndex(ci, buffer);
         for (var i = 0; i < roles.Length; i++)
         {
             string? roleStr = roles[i];
@@ -95,16 +107,13 @@ public static class IIdentityExtension
             if (trimmed.IsEmpty)
                 continue;
 
-            // If no trim occurred, reuse original string (zero allocation).
-            string role = trimmed.Length == roleSpan.Length ? roleStr : trimmed.ToString();
-
-            AddRoleIfMissing(ci, role);
+            existing.Add(trimmed, trimmed.Length == roleSpan.Length ? roleStr : null);
         }
     }
 
     private static void AddRoleIfMissing(ClaimsIdentity identity, string role)
     {
         if (!identity.HasClaim(ClaimTypes.Role, role))
-            identity.AddClaim(new Claim(ClaimTypes.Role, role));
+            RoleIndex.AddClaim(identity, role);
     }
 }

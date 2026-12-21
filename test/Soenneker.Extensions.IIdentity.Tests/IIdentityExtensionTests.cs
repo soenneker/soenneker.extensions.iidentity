@@ -32,4 +32,34 @@ public class IdentityExtensionTests : HostedUnitTest
 
         await Assert.That(identity.FindAll(ClaimTypes.Role).Any()).IsFalse();
     }
+
+    [Test]
+    public async System.Threading.Tasks.Task Role_index_preserves_order_case_and_ownership_across_growth()
+    {
+        var identity = new ClaimsIdentity([
+            new Claim("jobTitle", "A, B, B, a, C, D, E, F, G, H, I, J, K, I"),
+            new Claim("roles", "[\"B\", \" L \", \"M\", \"a\", \"L\"]"),
+            new Claim(ClaimTypes.Role, "A")
+        ]);
+        identity.AddRolesFromJobTitle();
+        identity.AddRolesFromRoles();
+        identity.AddRolesFromJobTitle();
+        identity.AddRolesFromRoles();
+        var roles = identity.FindAll(ClaimTypes.Role).ToArray();
+        await Assert.That(string.Join(",", roles.Select(r => r.Value))).IsEqualTo("A,B,a,C,D,E,F,G,H,I,J,K,L,M");
+        await Assert.That(roles.All(r => r.Subject == identity && r.Issuer == ClaimsIdentity.DefaultIssuer)).IsTrue();
+    }
+
+    [Test]
+    public void Role_index_is_cleared_between_identities()
+    {
+        const string titles = "one,two,three,four,five,six,seven,eight,nine,ten,11,12,13,14,15,16,17,18,19,20";
+        for (int i = 0; i < 3; i++)
+        {
+            var identity = new ClaimsIdentity([new Claim("jobTitle", titles)]);
+            identity.AddRolesFromJobTitle();
+            if (string.Join(",", identity.FindAll(ClaimTypes.Role).Select(r => r.Value)) != titles)
+                throw new System.InvalidOperationException("Missing roles on a fresh identity.");
+        }
+    }
 }
